@@ -4,11 +4,5 @@
     "status": "ready",
     "source_type": "demo",
     "title": "Sample lecture: Recursion and the Call Stack"
-  },
-  {
-    "id": 2,
-    "status": "ready",
-    "source_type": "youtube",
-    "title": "COMP 4300 - Lecture 23: Intro to Scripting in Game Engines & Lua"
   }
 ]
