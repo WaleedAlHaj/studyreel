@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# App data: database and uploaded videos stay on your machine
+backend/data/
+
+# Secrets: never commit your API key
+.env
+!.env.example
+
+# Node
+node_modules/
+dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
