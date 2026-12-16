@@ -18,7 +18,7 @@ type DemoLecture = Omit<Lecture, 'analysis'> & {
 const cache = new Map<number, Promise<DemoLecture>>();
 
 async function getJson<T>(file: string): Promise<T> {
-  const res = await fetch(`${BASE}demo-data/${file}`);
+  const res = await fetch(`${BASE}demo-data/${file}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(res.status === 404 ? 'That lecture is not in the demo.' : `Couldn't load the demo (${res.status}).`);
   try {
     return (await res.json()) as T;
