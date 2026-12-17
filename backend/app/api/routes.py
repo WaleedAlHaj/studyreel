@@ -3,6 +3,7 @@ import logging
 import shutil
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, UploadFile
@@ -15,7 +16,7 @@ from app.core.models import LectureAnalysis
 from app.core.retrieval import build_passages, search
 from app.core.radar import build_radar
 from app.core.reel import grade_quiz
-from sqlmodel import select
+from sqlmodel import func, or_, select
 
 from app.db import Lecture, session
 from app.demo.lecture import DEMO_ANALYSIS
@@ -47,12 +48,63 @@ def _state(request: Request):
     return request.app.state
 
 
+def _visitor(request: Request) -> str | None:
+    """Anonymous id from a cookie (set in main.py), so each visitor only sees their own lectures."""
+    return getattr(request.state, "visitor", None)
+
+
+def _client_ip(request: Request) -> str | None:
+    if _state(request).settings.public_mode:
+        # Behind the host's proxy the real address is the first one in X-Forwarded-For.
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else None
+
+
 def _get_lecture(request: Request, lecture_id: int) -> Lecture:
     with session(_state(request).engine) as s:
         lecture = s.get(Lecture, lecture_id)
-    if lecture is None:
+    # Someone else's lecture looks exactly like a missing one.
+    if lecture is None or (lecture.owner is not None and lecture.owner != _visitor(request)):
         raise HTTPException(404, "Lecture not found")
     return lecture
+
+
+def _check_daily_limits(request: Request) -> None:
+    """Protects the shared Gemini key on the public site: a daily cap for everyone, and one per visitor."""
+    settings = _state(request).settings
+    if not settings.daily_limit and not settings.visitor_daily_limit:
+        return
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent = (Lecture.source_type != "demo") & (Lecture.created_at >= since)
+    with session(_state(request).engine) as s:
+        if settings.daily_limit:
+            total = s.exec(select(func.count()).select_from(Lecture).where(recent)).one()
+            if total >= settings.daily_limit:
+                raise HTTPException(429, "The free public demo has reached its limit for today. "
+                                         "Try again tomorrow, or open the sample lecture to see how it works.")
+        if settings.visitor_daily_limit:
+            mine = or_(Lecture.owner == _visitor(request), Lecture.client_ip == _client_ip(request))
+            count = s.exec(select(func.count()).select_from(Lecture).where(recent, mine)).one()
+            if count >= settings.visitor_daily_limit:
+                n = settings.visitor_daily_limit
+                raise HTTPException(429, f"You've analyzed {n} lecture{'s' if n != 1 else ''} in the last 24 hours, "
+                                         "the limit for the free public demo. Try again tomorrow.")
+
+
+def _new_lecture(request: Request, **fields) -> Lecture:
+    with session(_state(request).engine) as s:
+        lecture = Lecture(owner=_visitor(request), client_ip=_client_ip(request), **fields)
+        s.add(lecture)
+        s.commit()
+        s.refresh(lecture)
+    return lecture
+
+
+def _start_analysis(request: Request, tasks: BackgroundTasks, lecture: Lecture, provider, source) -> None:
+    tasks.add_task(run_analysis, _state(request).engine, lecture.id, provider, source,
+                   with_transcript=_state(request).settings.chat_enabled)
 
 
 def _require_provider(request: Request):
@@ -64,7 +116,14 @@ def _require_provider(request: Request):
 
 @router.get("/config")
 def config(request: Request):
-    return {"ai_enabled": _state(request).provider is not None}
+    settings = _state(request).settings
+    return {
+        "ai_enabled": _state(request).provider is not None,
+        "chat_enabled": settings.chat_enabled,
+        "public_mode": settings.public_mode,
+        "visitor_daily_limit": settings.visitor_daily_limit,
+        "max_upload_mb": settings.max_upload_mb,
+    }
 
 
 @router.post("/lectures/youtube", status_code=202)
@@ -73,12 +132,9 @@ def add_youtube(body: YouTubeRequest, request: Request, tasks: BackgroundTasks):
     if not video_id:
         raise HTTPException(422, "That doesn't look like a YouTube video link.")
     provider = _require_provider(request)
-    with session(_state(request).engine) as s:
-        lecture = Lecture(source_type="youtube", youtube_id=video_id)
-        s.add(lecture)
-        s.commit()
-        s.refresh(lecture)
-    tasks.add_task(run_analysis, _state(request).engine, lecture.id, provider, YouTubeSource(video_id))
+    _check_daily_limits(request)
+    lecture = _new_lecture(request, source_type="youtube", youtube_id=video_id)
+    _start_analysis(request, tasks, lecture, provider, YouTubeSource(video_id))
     return {"id": lecture.id}
 
 
@@ -88,6 +144,7 @@ def add_upload(file: UploadFile, request: Request, tasks: BackgroundTasks):
     if suffix not in ALLOWED_VIDEO_TYPES:
         raise HTTPException(415, f"Unsupported file type. Use one of: {', '.join(ALLOWED_VIDEO_TYPES)}")
     provider = _require_provider(request)
+    _check_daily_limits(request)
     settings = _state(request).settings
     uploads = settings.data_dir / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
@@ -105,33 +162,25 @@ def add_upload(file: UploadFile, request: Request, tasks: BackgroundTasks):
                 raise HTTPException(413, f"File is larger than {settings.max_upload_mb} MB")
             out.write(chunk)
 
-    with session(_state(request).engine) as s:
-        lecture = Lecture(source_type="upload", file_name=stored_name, original_name=file.filename)
-        s.add(lecture)
-        s.commit()
-        s.refresh(lecture)
-    tasks.add_task(run_analysis, _state(request).engine, lecture.id, provider,
-                   FileSource(dest, ALLOWED_VIDEO_TYPES[suffix]))
+    lecture = _new_lecture(request, source_type="upload", file_name=stored_name, original_name=file.filename)
+    _start_analysis(request, tasks, lecture, provider, FileSource(dest, ALLOWED_VIDEO_TYPES[suffix]))
     return {"id": lecture.id}
 
 
 @router.post("/lectures/demo", status_code=201)
 def add_demo(request: Request):
     """Creates the sample lecture instantly: works without an API key."""
-    with session(_state(request).engine) as s:
-        lecture = Lecture(source_type="demo", status="ready", analysis_json=DEMO_ANALYSIS.model_dump_json(),
-                          transcript_json=json.dumps([c.model_dump() for c in DEMO_TRANSCRIPT]),
-                          original_name="Sample lecture")
-        s.add(lecture)
-        s.commit()
-        s.refresh(lecture)
+    lecture = _new_lecture(request, source_type="demo", status="ready", analysis_json=DEMO_ANALYSIS.model_dump_json(),
+                           transcript_json=json.dumps([c.model_dump() for c in DEMO_TRANSCRIPT]),
+                           original_name="Sample lecture")
     return {"id": lecture.id}
 
 
 @router.get("/lectures")
 def list_lectures(request: Request):
     with session(_state(request).engine) as s:
-        rows = s.exec(select(Lecture).order_by(Lecture.created_at.desc()).limit(50)).all()
+        visible = or_(Lecture.owner == None, Lecture.owner == _visitor(request))  # noqa: E711 (SQL "IS NULL")
+        rows = s.exec(select(Lecture).where(visible).order_by(Lecture.created_at.desc()).limit(50)).all()
     return [
         {"id": r.id, "status": r.status, "source_type": r.source_type,
          "title": json.loads(r.analysis_json)["title"] if r.analysis_json else (r.original_name or r.youtube_id)}
@@ -183,6 +232,8 @@ def _prepare_chat(request: Request, lecture_id: int, body: ChatRequest):
     2. give only those, plus the lecture outline, to the AI as context,
     3. the AI answers and cites timestamps the student can click.
     """
+    if not _state(request).settings.chat_enabled:
+        raise HTTPException(403, "Ask the lecture is coming soon.")
     lecture = _get_lecture(request, lecture_id)
     if lecture.status != "ready" or not lecture.analysis_json:
         raise HTTPException(409, "This lecture isn't ready yet")

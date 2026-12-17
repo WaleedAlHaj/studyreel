@@ -29,7 +29,12 @@ export function LecturePage({ id }: { id: number }) {
   const [slide, setSlide] = useState(0);
   const [follow, setFollow] = useState(true);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
+  const [chatEnabled, setChatEnabled] = useState(true);
   const player = useRef<PlayerHandle>(null);
+
+  useEffect(() => {
+    api.config().then((c) => setChatEnabled(c.chat_enabled)).catch(() => undefined);
+  }, []);
 
   // Load the lecture, and keep checking while the AI is still working on it.
   useEffect(() => {
@@ -128,7 +133,7 @@ export function LecturePage({ id }: { id: number }) {
 
   const { analysis, radar } = lecture;
   const questionText = (qid: string) => analysis.quiz.find((q) => q.id === qid)?.question ?? '';
-  const tabs: [Tab, string][] = [['slides', 'Slides'], ['radar', 'Exam radar'], ['quiz', 'Quiz'], ['cards', 'Flashcards'], ['ask', '💬 Ask the lecture']];
+  const tabs: [Tab, string][] = [['slides', 'Slides'], ['radar', 'Exam radar'], ['quiz', 'Quiz'], ['cards', 'Flashcards'], ['ask', chatEnabled ? '💬 Ask the lecture' : '💬 Ask · soon']];
   const ask = (question: string) => { setQueuedQuestion(question); setTab('ask'); };
   // Suggested questions, built from what the exam radar ranks highest.
   const top = radar.ranking.slice(0, 2);
@@ -162,7 +167,7 @@ export function LecturePage({ id }: { id: number }) {
         <div hidden={tab !== 'slides'}>
           <Slides sections={analysis.sections} radar={radar.ranking} index={slide}
             onIndexChange={(i) => { setFollow(false); setSlide(i); }}
-            activeIndex={active} follow={follow} onFollowChange={setFollow} onPlay={seek} active={tab === 'slides'} onAsk={ask} />
+            activeIndex={active} follow={follow} onFollowChange={setFollow} onPlay={seek} active={tab === 'slides'} onAsk={chatEnabled ? ask : undefined} />
         </div>
         <div hidden={tab !== 'radar'}>
           <RadarList ranking={radar.ranking} heatmap={radar.heatmap} sections={analysis.sections}
@@ -175,8 +180,19 @@ export function LecturePage({ id }: { id: number }) {
           <Flashcards cards={analysis.flashcards} onSeek={seek} active={tab === 'cards'} />
         </div>
         <div hidden={tab !== 'ask'}>
-          <Chat lectureId={lecture.id} suggestions={suggestions} hasTranscript={lecture.has_transcript ?? false}
-            onSeek={seek} queued={queuedQuestion} onQueuedHandled={() => setQueuedQuestion(null)} />
+          {chatEnabled ? (
+            <Chat lectureId={lecture.id} suggestions={suggestions} hasTranscript={lecture.has_transcript ?? false}
+              onSeek={seek} queued={queuedQuestion} onQueuedHandled={() => setQueuedQuestion(null)} />
+          ) : (
+            <div className="coming-soon">
+              <h2>💬 Ask the lecture is coming soon</h2>
+              <p className="muted">
+                Soon you'll be able to ask questions about this lecture and get answers with clickable timestamps
+                that jump to the exact moment it was explained. Until then, the slides, exam radar, quiz and
+                flashcards are all ready to use.
+              </p>
+            </div>
+          )}
         </div>
       </main>
 

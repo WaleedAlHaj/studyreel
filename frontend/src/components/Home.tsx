@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, isStaticDemo } from '../lib/api';
-import type { LectureSummary } from '../lib/types';
+import type { AppConfig, LectureSummary } from '../lib/types';
 
 const go = (id: number) => { window.location.hash = `#/lecture/${id}`; };
 const GITHUB_URL = 'https://github.com/WaleedAlHaj/studyreel';
 
 export function Home() {
-  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const aiEnabled = config ? config.ai_enabled : null;
   const [recent, setRecent] = useState<LectureSummary[]>([]);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -14,7 +15,7 @@ export function Home() {
 
   useEffect(() => {
     if (!isStaticDemo) {
-      api.config().then((c) => setAiEnabled(c.ai_enabled)).catch(() => setError("Can't reach the StudyReel server. Is the backend running?"));
+      api.config().then(setConfig).catch(() => setError("Can't reach the StudyReel server. Is the backend running?"));
     }
     api.list().then(setRecent).catch((e) => isStaticDemo && setError((e as Error).message));
   }, []);
@@ -67,7 +68,15 @@ export function Home() {
           {error && <p className="error">{error}</p>}
         </>
       ) : (<>
-      {aiEnabled === false && (
+      {config?.public_mode && config.ai_enabled && (
+        <div className="notice">
+          <strong>Free public demo.</strong> Analyze your own lectures
+          {config.visitor_daily_limit > 0 && <> (up to {config.visitor_daily_limit} a day)</>}. Your lectures are private
+          to this browser, and they're cleared from time to time, so keep anything important. The first analysis of a
+          one-hour lecture takes a few minutes. <a href={GITHUB_URL} target="_blank" rel="noreferrer">How it's built</a>
+        </div>
+      )}
+      {aiEnabled === false && !config?.public_mode && (
         <div className="notice">
           No Gemini API key is set yet, so only the sample lecture works. Add <code>GEMINI_API_KEY</code> to <code>backend/.env</code> to use your own lectures.
         </div>
@@ -83,7 +92,7 @@ export function Home() {
 
         <div className="input-card">
           <h2>Upload a recording</h2>
-          <p className="muted">MP4, MOV, WEBM or MKV, e.g. a lecture capture or Zoom recording.</p>
+          <p className="muted">MP4, MOV, WEBM or MKV, e.g. a lecture capture or Zoom recording{config?.public_mode && config.max_upload_mb ? ` (up to ${config.max_upload_mb} MB)` : ''}.</p>
           <label className={`file-button ${busy || !aiEnabled ? 'disabled' : ''}`}>
             Choose video file
             <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv" disabled={busy || !aiEnabled}

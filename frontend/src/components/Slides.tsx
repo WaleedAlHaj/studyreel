@@ -13,13 +13,14 @@ interface Props {
   onPlay: (t: number) => void;
   /** Only the visible tab listens to the keyboard. */
   active: boolean;
-  onAsk: (question: string) => void;
+  /** Left out when the chat is turned off. */
+  onAsk?: (question: string) => void;
 }
 
 const levelOf = (radar: RadarItem[], i: number) => radar.find((r) => r.section_index === i)?.level ?? 'low';
 
 function Slide({ s, i, total, level, playing, onPlay, onAsk }: {
-  s: Section; i: number; total: number; level: string; playing: boolean; onPlay: (t: number) => void; onAsk: (q: string) => void;
+  s: Section; i: number; total: number; level: string; playing: boolean; onPlay: (t: number) => void; onAsk?: (q: string) => void;
 }) {
   return (
     <article className={`slide ${playing ? 'slide-playing' : ''}`}>
@@ -38,9 +39,11 @@ function Slide({ s, i, total, level, playing, onPlay, onAsk }: {
           <button className="play-button" onClick={() => onPlay(s.start)}>
             ▶ Watch this part · {formatTime(s.start)}–{formatTime(s.end)}
           </button>
-          <button className="ask-button" onClick={() => onAsk(`Explain "${s.title}" in more detail, with an example.`)}>
-            💬 Ask about this
-          </button>
+          {onAsk && (
+            <button className="ask-button" onClick={() => onAsk(`Explain "${s.title}" in more detail, with an example.`)}>
+              💬 Ask about this
+            </button>
+          )}
         </div>
         <div className="tags">{s.concepts.map((c) => <span key={c} className="tag">{c}</span>)}</div>
       </div>

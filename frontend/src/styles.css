@@ -374,3 +374,7 @@ input[type="url"] {
   .flashcard-face { min-height: 260px; }
   .judge button { min-width: 0; flex: 1; }
 }
+
+/* Shown in the Ask tab while the chat is turned off on the public site */
+.coming-soon { border: 1px dashed var(--line); border-radius: 16px; padding: 2rem 2.2rem; max-width: 640px; }
+.coming-soon h2 { margin-top: 0; }

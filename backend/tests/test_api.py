@@ -59,7 +59,7 @@ def test_without_an_api_key_real_lectures_explain_what_to_do(tmp_path):
     res = client.post("/api/lectures/youtube", json={"url": "https://youtu.be/dQw4w9WgXcQ"})
     assert res.status_code == 503
     assert "GEMINI_API_KEY" in res.json()["detail"]
-    assert client.get("/api/config").json() == {"ai_enabled": False}
+    assert client.get("/api/config").json()["ai_enabled"] is False
 
 
 def test_failed_analysis_shows_a_helpful_error(tmp_path):

@@ -15,7 +15,8 @@ from app.providers.base import AnalysisProvider, Source
 log = logging.getLogger("studyreel.pipeline")
 
 
-def run_analysis(engine, lecture_id: int, provider: AnalysisProvider, source: Source) -> None:
+def run_analysis(engine, lecture_id: int, provider: AnalysisProvider, source: Source,
+                 with_transcript: bool = True) -> None:
     try:
         raw = provider.analyze(source)
         analysis, report = validate_analysis(raw)
@@ -30,7 +31,9 @@ def run_analysis(engine, lecture_id: int, provider: AnalysisProvider, source: So
         if notes:
             log.info("Lecture %s: validation adjusted %d items", lecture_id, len(notes))
         # The lecture is usable now; the transcript (for the chat) is a bonus that follows.
-        _add_transcript(engine, lecture_id, provider, source, analysis.duration)
+        # Skipped when the chat is turned off, to save the API quota.
+        if with_transcript:
+            _add_transcript(engine, lecture_id, provider, source, analysis.duration)
     except Exception as exc:  # report any failure to the user instead of leaving it "processing" forever
         log.exception("Lecture %s failed", lecture_id)
         with session(engine) as s:

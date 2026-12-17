@@ -82,7 +82,21 @@ React app: player + slides / radar / quiz / flashcards, all linked to timestamps
 - **Safe uploads.** File type allow-list, size limit enforced while streaming, files stored under random names (never the user's file name), and range requests so the video can seek.
 - **Caught before it shipped:** a test that mocks the Gemini network call found that Gemini's schema format rejects numeric constraints like `exclusiveMinimum`. Range checks moved into the validation step.
 
-## Online demo
+## Public website
+The full app also runs as a public website on [Render](https://render.com)'s free plan, where anyone can
+analyze their own YouTube links or uploads with no sign-up. One Docker container (`Dockerfile`) builds the
+React site and serves it together with the API, and `render.yaml` sets it up. Because the site uses one
+shared Gemini key, the public settings protect it:
+
+- **Private lectures without accounts:** each browser gets a random anonymous cookie, and lectures are only visible to the browser that created them (someone else's lecture looks exactly like a missing one).
+- **Daily limits:** a cap per visitor (also matched by IP, so clearing cookies doesn't reset it) and a cap for everyone together. The sample lecture doesn't use the AI, so it never counts.
+- **Chat switched off** (`CHAT_ENABLED=false`): the tab says "coming soon", and the extra transcript request is skipped to save quota.
+- The API key is set in Render's dashboard, never in the repo.
+
+The free plan sleeps after 15 minutes without visitors (the first visit then takes about a minute) and
+its disk is temporary, so lectures on the public site are cleared from time to time.
+
+## Online demo (GitHub Pages)
 The demo on GitHub Pages runs entirely in the browser, with no backend and no API key: lectures are
 analyzed in advance, exported to static JSON, and the quiz grading, rewatch reel and chat search run as
 TypeScript ports of the Python code (tests check both give the same results). In the demo, the chat
@@ -121,7 +135,7 @@ On macOS/Linux, use `source .venv/bin/activate` and `cp .env.example .env`.
 
 ## Tests
 ```powershell
-cd backend;  pytest          # 101 tests: validation, exam radar, rewatch reel, retrieval, chat, API, Gemini requests
+cd backend;  pytest          # 111 tests: validation, exam radar, rewatch reel, retrieval, chat, API, public-site rules, Gemini requests
 cd frontend; npm test        # reel playback, answer formatting, demo logic matching the Python backend
 ```
 

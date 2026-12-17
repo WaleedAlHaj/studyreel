@@ -4,7 +4,7 @@
  * and chat search in the browser. Same interface as the real API in api.ts.
  */
 import { gradeQuiz, quoteAnswer, type Passage, type QuizWithAnswers } from './demoLogic';
-import type { Analysis, ChatMessage, Lecture, LectureSummary, QuizQuestion, QuizResult } from './types';
+import type { Analysis, AppConfig, ChatMessage, Lecture, LectureSummary, QuizQuestion, QuizResult } from './types';
 
 const BASE = import.meta.env.BASE_URL; // "/studyreel/" on GitHub Pages
 const NOT_IN_DEMO = 'The online demo only includes lectures that were analyzed in advance. To analyze your own, run StudyReel on your computer with a free Gemini API key (see the GitHub page).';
@@ -45,7 +45,7 @@ function passagesFor(l: DemoLecture): Passage[] {
 }
 
 export const staticApi = {
-  config: async () => ({ ai_enabled: false, chat_engine: null as string | null }),
+  config: async (): Promise<AppConfig> => ({ ai_enabled: false, chat_enabled: true, public_mode: true, visitor_daily_limit: 0, max_upload_mb: 0 }),
   list: () => getJson<LectureSummary[]>('lectures.json'),
   get: async (id: number): Promise<Lecture> => {
     const l = await load(id);

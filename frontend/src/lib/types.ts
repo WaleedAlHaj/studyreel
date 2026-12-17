@@ -44,3 +44,8 @@ export interface QuizResult {
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface ChatReply { answer: string; sources: TimeRange[] }
+
+/** What the server allows. The public website turns the chat off and limits lectures per day. */
+export interface AppConfig {
+  ai_enabled: boolean; chat_enabled: boolean; public_mode: boolean; visitor_daily_limit: number; max_upload_mb: number;
+}

@@ -1,0 +1,21 @@
+# Render "Blueprint": creates the public StudyReel website on Render's free plan.
+# The Gemini key is NOT stored here: Render asks for it when you create the service.
+services:
+  - type: web
+    name: studyreel
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/config
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false            # you type it into Render's dashboard; it never goes in the repo
+      - key: PUBLIC_MODE
+        value: "true"
+      - key: CHAT_ENABLED
+        value: "false"         # "Ask the lecture" shows "coming soon" for now
+      - key: DAILY_LIMIT
+        value: "15"            # lectures per day for everyone together (protects the free Gemini quota)
+      - key: VISITOR_DAILY_LIMIT
+        value: "3"             # lectures per visitor per day
+      - key: MAX_UPLOAD_MB
+        value: "300"

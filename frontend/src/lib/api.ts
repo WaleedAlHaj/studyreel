@@ -1,5 +1,5 @@
 import { staticApi } from './staticApi';
-import type { ChatMessage, ChatReply, Lecture, LectureSummary, QuizResult } from './types';
+import type { AppConfig, ChatMessage, ChatReply, Lecture, LectureSummary, QuizResult } from './types';
 
 /** True in the online demo build (GitHub Pages), which has no backend. */
 export const isStaticDemo = import.meta.env.VITE_STATIC_DEMO === 'true';
@@ -95,7 +95,7 @@ const json = (body: unknown): RequestInit => ({
 });
 
 const liveApi = {
-  config: () => request<{ ai_enabled: boolean }>('/api/config'),
+  config: () => request<AppConfig>('/api/config'),
   list: () => request<LectureSummary[]>('/api/lectures'),
   get: (id: number) => request<Lecture>(`/api/lectures/${id}`),
   addYouTube: (url: string) => request<{ id: number }>('/api/lectures/youtube', json({ url })),

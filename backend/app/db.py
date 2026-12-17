@@ -17,6 +17,8 @@ class Lecture(SQLModel, table=True):
     analysis_json: str | None = None
     transcript_json: str | None = None    # list of TranscriptChunk, used by the chat
     validation_notes: str | None = None
+    owner: str | None = Field(default=None, index=True)   # anonymous visitor id; None = visible to everyone (local use)
+    client_ip: str | None = None                           # only used for daily limits
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -29,11 +31,12 @@ def make_engine(data_dir: Path):
 
 
 def _add_missing_columns(engine) -> None:
-    """Tiny migration: databases created before the chat feature don't have transcript_json yet."""
+    """Tiny migration: older databases are missing the newer columns."""
     with engine.begin() as conn:
         columns = {row[1] for row in conn.execute(text("PRAGMA table_info(lecture)"))}
-        if "transcript_json" not in columns:
-            conn.execute(text("ALTER TABLE lecture ADD COLUMN transcript_json TEXT"))
+        for name in ("transcript_json", "owner", "client_ip"):
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE lecture ADD COLUMN {name} TEXT"))
 
 
 def session(engine) -> Session:

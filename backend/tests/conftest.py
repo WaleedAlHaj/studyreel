@@ -12,8 +12,8 @@ def analysis():
     return DEMO_ANALYSIS.model_copy(deep=True)
 
 
-def make_client(tmp_path, provider=DemoProvider(), max_upload_mb=5):
-    settings = Settings(gemini_api_key=None, gemini_model="test", data_dir=tmp_path, max_upload_mb=max_upload_mb)
+def make_client(tmp_path, provider=DemoProvider(), max_upload_mb=5, **public):
+    settings = Settings(gemini_api_key=None, gemini_model="test", data_dir=tmp_path, max_upload_mb=max_upload_mb, **public)
     return TestClient(create_app(settings, provider=provider))
 
 
