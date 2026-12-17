@@ -4,7 +4,9 @@
 
 **Study the lecture, not the whole video.**
 
-▶️ **Try the online demo: [waleedalhaj.github.io/studyreel](https://waleedalhaj.github.io/studyreel/)** (no sign-up; includes a real lecture analyzed by Gemini)
+▶️ **Try it: [studyreel-tvtb.onrender.com](https://studyreel-tvtb.onrender.com/)**: analyze your own YouTube lectures or uploads, no sign-up (free demo, 3 lectures a day; the first load can take a minute while the server wakes up)
+
+Just browsing? The [quick demo](https://waleedalhaj.github.io/studyreel/) opens the sample lecture instantly.
 
 Paste a YouTube lecture or upload a recording. StudyReel turns it into study slides, flashcards and a quiz, and lets you ask questions about the lecture. It also does two things other study tools don't:
 
@@ -83,7 +85,7 @@ React app: player + slides / radar / quiz / flashcards, all linked to timestamps
 - **Caught before it shipped:** a test that mocks the Gemini network call found that Gemini's schema format rejects numeric constraints like `exclusiveMinimum`. Range checks moved into the validation step.
 
 ## Public website
-The full app also runs as a public website on [Render](https://render.com)'s free plan, where anyone can
+The full app also runs as a public website, [studyreel-tvtb.onrender.com](https://studyreel-tvtb.onrender.com/), on [Render](https://render.com)'s free plan, where anyone can
 analyze their own YouTube links or uploads with no sign-up. One Docker container (`Dockerfile`) builds the
 React site and serves it together with the API, and `render.yaml` sets it up. Because the site uses one
 shared Gemini key, the public settings protect it:

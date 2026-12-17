@@ -4,6 +4,7 @@ import type { AppConfig, LectureSummary } from '../lib/types';
 
 const go = (id: number) => { window.location.hash = `#/lecture/${id}`; };
 const GITHUB_URL = 'https://github.com/WaleedAlHaj/studyreel';
+const LIVE_URL = 'https://studyreel-tvtb.onrender.com/';
 
 export function Home() {
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -47,7 +48,7 @@ export function Home() {
           <div className="notice">
             <strong>Online demo.</strong> These lectures were analyzed in advance with Google Gemini, so everything
             works right here: slides, exam radar, quiz, rewatch reel, flashcards and chat. To analyze your own
-            lectures, run StudyReel on your computer with a free Gemini API key. See
+            lectures, use the <a href={LIVE_URL}>full version of StudyReel</a> (free, no sign-up). See
             the <a href={GITHUB_URL} target="_blank" rel="noreferrer">project on GitHub</a>.
           </div>
           <section className="inputs">
